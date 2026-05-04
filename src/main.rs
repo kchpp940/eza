@@ -20,10 +20,10 @@ use options::parser::get_command;
 
 use crate::fs::feature::git::GitCache;
 use crate::fs::filter::{FileFilterFlags::OnlyFiles, GitIgnore};
-use crate::fs::{Dir, File};
+use crate::fs::{Dir, File, RecursionStrategy};
 use crate::options::stdin::FilesInput;
 use crate::options::{Options, Vars, vars};
-use crate::output::{Mode, View, details, escape, file_name, grid, grid_details, lines};
+use crate::output::{Mode, OutputContext, RenderRequest, View, details, escape, file_name, grid, grid_details, lines};
 use crate::theme::Theme;
 use log::*;
 
@@ -386,133 +386,43 @@ impl Exa<'_> {
     }
 
     /// Prints the list of files using whichever view is selected.
-    fn print_files(&mut self, dir: Option<&Dir>, mut files: Vec<File<'_>>) -> io::Result<()> {
+    ///
+    /// This method uses the refactored ModeDispatcher to handle mode selection
+    /// and rendering, reducing coupling between main.rs and individual output modules.
+    fn print_files(&mut self, dir: Option<&Dir>, files: Vec<File<'_>>) -> io::Result<()> {
         if files.is_empty() {
             return Ok(());
         }
-        let recursing = self.options.dir_action.recurse_options().is_some();
-        let only_files = self.options.filter.flags.contains(&OnlyFiles);
-        if recursing && only_files {
-            files = files
-                .into_iter()
-                .filter(|f| !f.is_directory())
-                .collect::<Vec<_>>();
-        }
-        let theme = &self.theme;
+
+        let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
+
+        let context = OutputContext::new(&self.theme)
+            .with_console_width(self.console_width)
+            .with_git(self.git.as_ref())
+            .with_git_ignoring(git_ignoring)
+            .with_git_repos(self.git_repos);
+
+        let recursion = RecursionStrategy::from_options(
+            self.options.dir_action.recurse_options(),
+            self.options.view.follow_links,
+        );
+
         let View {
             ref mode,
             ref file_style,
             ..
         } = self.options.view;
 
-        match (mode, self.console_width) {
-            (Mode::Grid(opts), Some(console_width)) => {
-                let filter = &self.options.filter;
-                let r = grid::Render {
-                    files,
-                    theme,
-                    file_style,
-                    opts,
-                    console_width,
-                    filter,
-                };
-                r.render(&mut self.writer)
-            }
+        let request = RenderRequest {
+            dir,
+            files,
+            mode,
+            file_style,
+            filter: &self.options.filter,
+            recursion: &recursion,
+        };
 
-            (Mode::Grid(opts), None) => {
-                let filter = &self.options.filter;
-                let r = grid::Render {
-                    files,
-                    theme,
-                    file_style,
-                    opts,
-                    console_width: 80,
-                    filter,
-                };
-                r.render(&mut self.writer)
-            }
-
-            (Mode::Lines, _) => {
-                let filter = &self.options.filter;
-                let r = lines::Render {
-                    files,
-                    theme,
-                    file_style,
-                    filter,
-                };
-                r.render(&mut self.writer)
-            }
-
-            (Mode::Details(opts), _) => {
-                let filter = &self.options.filter;
-                let recurse = self.options.dir_action.recurse_options();
-
-                let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
-                let git = self.git.as_ref();
-                let git_repos = self.git_repos;
-                let r = details::Render {
-                    dir,
-                    files,
-                    theme,
-                    file_style,
-                    opts,
-                    recurse,
-                    filter,
-                    git_ignoring,
-                    git,
-                    git_repos,
-                };
-                r.render(&mut self.writer)
-            }
-
-            (Mode::GridDetails(opts), Some(console_width)) => {
-                let details = &opts.details;
-                let row_threshold = opts.row_threshold;
-
-                let filter = &self.options.filter;
-                let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
-                let git = self.git.as_ref();
-                let git_repos = self.git_repos;
-
-                let r = grid_details::Render {
-                    dir,
-                    files,
-                    theme,
-                    file_style,
-                    details,
-                    filter,
-                    row_threshold,
-                    git_ignoring,
-                    git,
-                    console_width,
-                    git_repos,
-                };
-                r.render(&mut self.writer)
-            }
-
-            (Mode::GridDetails(opts), None) => {
-                let opts = &opts.to_details_options();
-                let filter = &self.options.filter;
-                let recurse = self.options.dir_action.recurse_options();
-                let git_ignoring = self.options.filter.git_ignore == GitIgnore::CheckAndIgnore;
-                let git = self.git.as_ref();
-                let git_repos = self.git_repos;
-
-                let r = details::Render {
-                    dir,
-                    files,
-                    theme,
-                    file_style,
-                    opts,
-                    recurse,
-                    filter,
-                    git_ignoring,
-                    git,
-                    git_repos,
-                };
-                r.render(&mut self.writer)
-            }
-        }
+        crate::output::ModeDispatcher::dispatch(request, &context, &mut self.writer)
     }
 }
 

@@ -9,7 +9,9 @@ pub use self::cell::TextCell;
 pub use self::escape::escape;
 
 pub mod color_scale;
+pub mod context;
 pub mod details;
+pub mod dispatcher;
 pub mod file_name;
 pub mod grid;
 pub mod grid_details;
@@ -22,6 +24,9 @@ pub mod time;
 mod cell;
 mod escape;
 mod tree;
+
+pub use self::context::OutputContext;
+pub use self::dispatcher::{ModeDispatcher, RenderRequest};
 
 /// The **view** contains all information about how to format output.
 #[derive(Debug)]

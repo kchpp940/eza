@@ -16,3 +16,9 @@ pub mod fields;
 pub mod filter;
 pub mod mounts;
 pub mod recursive_size;
+
+mod recursion;
+pub use self::recursion::{RecursionStrategy, RecursionType, conflicts};
+
+mod scan;
+pub use self::scan::{DirScanResult, DirScanner, ScanConfig};
