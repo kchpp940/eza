@@ -19,7 +19,7 @@ use crate::output::table::{
     Columns, FlagsFormat, GroupFormat, Options as TableOptions, SizeFormat, TimeTypes, UserFormat,
 };
 use crate::output::time::TimeFormat;
-use crate::output::{Mode, TerminalWidth, View, details, grid, summary};
+use crate::output::{Mode, TerminalWidth, View, details, grid};
 
 use super::parser::{ColorScaleArgs, TimeArgs};
 
@@ -66,18 +66,9 @@ impl Mode {
         let oneline = matches.get_flag("oneline");
         let grid = matches.get_flag("grid");
         let tree = matches.get_flag("tree");
-        let summary = matches.get_flag("summary");
 
         if !long && strict {
             Self::strict_check_long_flags(matches)?;
-        }
-
-        if summary {
-            let summary_opts = summary::Options {
-                show_details: long,
-                top_extensions: 5,
-            };
-            return Ok(Self::Summary(summary_opts));
         }
 
         if !(long || oneline || grid || tree) {
@@ -950,55 +941,6 @@ mod tests {
             Ok(Mode::Grid(grid::Options { across: true }))
         );
     }
-
-    #[test]
-    fn deduce_mode_summary() {
-        assert_eq!(
-            Mode::deduce(
-                &mock_cli(vec!["--summary"]),
-                &MockVars::default(),
-                false,
-                false
-            ),
-            Ok(Mode::Summary(summary::Options {
-                show_details: false,
-                top_extensions: 5
-            }))
-        );
-    }
-
-    #[test]
-    fn deduce_mode_summary_priority() {
-        assert_eq!(
-            Mode::deduce(
-                &mock_cli(vec!["--long", "--summary", "--grid"]),
-                &MockVars::default(),
-                false,
-                false
-            ),
-            Ok(Mode::Summary(summary::Options {
-                show_details: true,
-                top_extensions: 5
-            }))
-        );
-    }
-
-    #[test]
-    fn deduce_mode_short_summary() {
-        assert_eq!(
-            Mode::deduce(
-                &mock_cli(vec!["-Z"]),
-                &MockVars::default(),
-                false,
-                false
-            ),
-            Ok(Mode::Summary(summary::Options {
-                show_details: false,
-                top_extensions: 5
-            }))
-        );
-    }
-
     #[test]
     fn deduce_details_options_tree() {
         let cli = mock_cli(vec!["--tree"]);

@@ -23,7 +23,7 @@ use crate::fs::filter::{FileFilterFlags::OnlyFiles, GitIgnore};
 use crate::fs::{Dir, File};
 use crate::options::stdin::FilesInput;
 use crate::options::{Options, Vars, vars};
-use crate::output::{Mode, View, details, escape, file_name, grid, grid_details, lines, summary};
+use crate::output::{Mode, View, details, escape, file_name, grid, grid_details, lines};
 use crate::theme::Theme;
 use log::*;
 
@@ -509,19 +509,6 @@ impl Exa<'_> {
                     git_ignoring,
                     git,
                     git_repos,
-                };
-                r.render(&mut self.writer)
-            }
-
-            (Mode::Summary(opts), _) => {
-                let filter = &self.options.filter;
-                let r = summary::Render {
-                    dir,
-                    files,
-                    theme,
-                    file_style,
-                    opts,
-                    filter,
                 };
                 r.render(&mut self.writer)
             }
