@@ -83,6 +83,20 @@ When used without a value, defaults to ‘`automatic`’.
 `-T`, `--tree`
 : Recurse into directories as a tree.
 
+`-Z`, `--summary`
+: Display directory health summary.
+
+Shows statistics about the directory contents, including:
+- File and directory counts
+- Hidden items count
+- Largest files
+- Most recently modified items
+- Symbolic links (including broken ones)
+- Permission anomalies
+- Top file extensions by count and size
+
+This mode can be combined with `--all`, `--icons`, and `--color` options.
+
 `--follow-symlinks`
 : Drill down into symbolic links that point to directories.
 

@@ -16,6 +16,7 @@ pub mod grid_details;
 pub mod icons;
 pub mod lines;
 pub mod render;
+pub mod summary;
 pub mod table;
 pub mod time;
 
@@ -42,6 +43,7 @@ pub enum Mode {
     Details(details::Options),
     GridDetails(grid_details::Options),
     Lines,
+    Summary(summary::Options),
 }
 
 /// The width of the terminal requested by the user.
