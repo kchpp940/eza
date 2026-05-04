@@ -941,6 +941,79 @@ mod tests {
             Ok(Mode::Grid(grid::Options { across: true }))
         );
     }
+
+    #[test]
+    fn deduce_mode_non_tty_default_lines() {
+        assert_eq!(
+            Mode::deduce(
+                &mock_cli(vec![""]),
+                &MockVars::default(),
+                false,
+                false
+            ),
+            Ok(Mode::Lines)
+        );
+    }
+
+    #[test]
+    fn deduce_mode_tty_default_grid() {
+        assert_eq!(
+            Mode::deduce(
+                &mock_cli(vec![""]),
+                &MockVars::default(),
+                true,
+                false
+            ),
+            Ok(Mode::Grid(grid::Options { across: false }))
+        );
+    }
+
+    #[test]
+    fn deduce_mode_long_grid_is_grid_details() {
+        let result = Mode::deduce(
+            &mock_cli(vec!["--long", "--grid"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        assert!(matches!(result, Ok(Mode::GridDetails(_))));
+    }
+
+    #[test]
+    fn deduce_mode_long_is_details() {
+        let result = Mode::deduce(
+            &mock_cli(vec!["--long"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        assert!(matches!(result, Ok(Mode::Details(_))));
+    }
+
+    #[test]
+    fn deduce_mode_oneline_is_lines() {
+        assert_eq!(
+            Mode::deduce(
+                &mock_cli(vec!["--oneline"]),
+                &MockVars::default(),
+                false,
+                false
+            ),
+            Ok(Mode::Lines)
+        );
+    }
+
+    #[test]
+    fn deduce_mode_tree_is_details() {
+        let result = Mode::deduce(
+            &mock_cli(vec!["--tree"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        assert!(matches!(result, Ok(Mode::Details(_))));
+    }
+
     #[test]
     fn deduce_details_options_tree() {
         let cli = mock_cli(vec!["--tree"]);
