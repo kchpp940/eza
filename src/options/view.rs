@@ -980,6 +980,93 @@ mod tests {
     }
 
     #[test]
+    fn deduce_mode_tree_details_has_no_table() {
+        let cli = mock_cli(vec!["--tree"]);
+        if let Ok(Mode::Details(details)) = Mode::deduce(
+            &cli,
+            &MockVars::default(),
+            false,
+            false
+        ) {
+            assert!(details.table.is_none());
+        } else {
+            panic!("Expected Mode::Details");
+        }
+    }
+
+    #[test]
+    fn deduce_mode_color_never_does_not_affect_mode() {
+        let without_color = Mode::deduce(
+            &mock_cli(vec![""]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        let with_color_never = Mode::deduce(
+            &mock_cli(vec!["--color", "never"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        assert_eq!(without_color, with_color_never);
+        assert_eq!(without_color, Ok(Mode::Lines));
+    }
+
+    #[test]
+    fn deduce_mode_color_always_does_not_affect_mode() {
+        let without_color = Mode::deduce(
+            &mock_cli(vec![""]),
+            &MockVars::default(),
+            true,
+            false
+        );
+        let with_color_always = Mode::deduce(
+            &mock_cli(vec!["--color", "always"]),
+            &MockVars::default(),
+            true,
+            false
+        );
+        assert_eq!(without_color, with_color_always);
+        assert!(matches!(without_color, Ok(Mode::Grid(_))));
+    }
+
+    #[test]
+    fn deduce_mode_icons_never_does_not_affect_mode() {
+        let without_icons = Mode::deduce(
+            &mock_cli(vec!["--long"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        let with_icons_never = Mode::deduce(
+            &mock_cli(vec!["--long", "--icons", "never"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        assert!(matches!(without_icons, Ok(Mode::Details(_))));
+        assert!(matches!(with_icons_never, Ok(Mode::Details(_))));
+    }
+
+    #[test]
+    fn deduce_mode_icons_always_does_not_affect_mode() {
+        let without_icons = Mode::deduce(
+            &mock_cli(vec!["--grid"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        let with_icons_always = Mode::deduce(
+            &mock_cli(vec!["--grid", "--icons", "always"]),
+            &MockVars::default(),
+            false,
+            false
+        );
+        assert_eq!(without_icons, with_icons_always);
+        assert_eq!(without_icons, Ok(Mode::Grid(grid::Options { across: false })));
+    }
+
+    #[test]
     fn deduce_mode_long_is_details() {
         let result = Mode::deduce(
             &mock_cli(vec!["--long"]),

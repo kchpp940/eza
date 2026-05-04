@@ -251,6 +251,84 @@ mod tests {
     }
 
     #[test]
+    fn deduce_dot_filter_short_a() {
+        assert_eq!(
+            DotFilter::deduce(&mock_cli(vec!["-a"]), false),
+            Ok(DotFilter::Dotfiles)
+        );
+    }
+
+    #[test]
+    fn deduce_dot_filter_short_aa() {
+        assert_eq!(
+            DotFilter::deduce(&mock_cli(vec!["-aa"]), false),
+            Ok(DotFilter::DotfilesAndDots)
+        );
+    }
+
+    #[test]
+    fn deduce_dot_filter_short_aaa_strict() {
+        assert_eq!(
+            DotFilter::deduce(&mock_cli(vec!["-aaa"]), true),
+            Err(OptionsError::Conflict("all", "all"))
+        );
+    }
+
+    #[test]
+    fn deduce_dot_filter_almost_all_with_tree() {
+        assert_eq!(
+            DotFilter::deduce(&mock_cli(vec!["--almost-all", "--tree"]), false),
+            Ok(DotFilter::Dotfiles)
+        );
+    }
+
+    #[test]
+    fn deduce_dot_filter_short_a_with_tree() {
+        assert_eq!(
+            DotFilter::deduce(&mock_cli(vec!["-a", "--tree"]), false),
+            Ok(DotFilter::Dotfiles)
+        );
+    }
+
+    #[test]
+    fn deduce_dot_filter_short_aa_with_tree() {
+        assert_eq!(
+            DotFilter::deduce(&mock_cli(vec!["-aa", "--tree"]), false),
+            Err(OptionsError::TreeAllAll)
+        );
+    }
+
+    #[test]
+    fn deduce_dot_filter_color_never_does_not_affect_filter() {
+        let without_color = DotFilter::deduce(&mock_cli(vec!["--all"]), false);
+        let with_color_never = DotFilter::deduce(&mock_cli(vec!["--all", "--color", "never"]), false);
+        assert_eq!(without_color, with_color_never);
+        assert_eq!(without_color, Ok(DotFilter::Dotfiles));
+    }
+
+    #[test]
+    fn deduce_dot_filter_icons_never_does_not_affect_filter() {
+        let without_icons = DotFilter::deduce(&mock_cli(vec!["--all", "--all"]), false);
+        let with_icons_never = DotFilter::deduce(&mock_cli(vec!["--all", "--all", "--icons", "never"]), false);
+        assert_eq!(without_icons, with_icons_never);
+        assert_eq!(without_icons, Ok(DotFilter::DotfilesAndDots));
+    }
+
+    #[test]
+    fn deduce_file_filter_color_never_does_not_affect_filter() {
+        let without_color = FileFilter::deduce(&mock_cli(vec!["--only-dirs"]), false);
+        let with_color_never = FileFilter::deduce(&mock_cli(vec!["--only-dirs", "--color", "never"]), false);
+        assert!(without_color.is_ok());
+        assert!(with_color_never.is_ok());
+
+        let without_color = without_color.unwrap();
+        let with_color_never = with_color_never.unwrap();
+
+        assert_eq!(without_color.dot_filter, with_color_never.dot_filter);
+        assert_eq!(without_color.flags, with_color_never.flags);
+    }
+
+    #[test]
     fn deduce_sort_field_default() {
         assert_eq!(
             mock_cli(vec![""]).get_one::<SortField>("sort"),

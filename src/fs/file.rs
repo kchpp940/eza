@@ -1117,3 +1117,115 @@ mod filename_test {
         assert_eq!("/", File::filename(Path::new("/")));
     }
 }
+
+#[cfg(test)]
+#[cfg(unix)]
+mod points_to_directory_tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::symlink;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static TEST_COUNTER: AtomicU32 = AtomicU32::new(0);
+
+    struct TempDir {
+        path: PathBuf,
+    }
+
+    impl TempDir {
+        fn new() -> Self {
+            let counter = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+            let path = std::env::temp_dir().join(format!("eza_test_points_to_dir_{}_{}", counter, std::process::id()));
+            fs::create_dir_all(&path).expect("Failed to create temp directory");
+            TempDir { path }
+        }
+
+        fn path(&self) -> &Path {
+            &self.path
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    fn create_file<'a>(path: PathBuf, parent_dir: Option<&'a Dir>) -> File<'a> {
+        File::from_args(
+            path,
+            parent_dir,
+            None,
+            false,
+            false,
+            None,
+        )
+    }
+
+    #[test]
+    fn test_regular_directory() {
+        let temp_dir = TempDir::new();
+        let dir_path = temp_dir.path().join("test_dir");
+        fs::create_dir(&dir_path).expect("Failed to create directory");
+
+        let file = create_file(dir_path.clone(), None);
+        assert!(file.is_directory(), "Should be recognized as directory");
+        assert!(file.points_to_directory(), "Directory should point to directory");
+    }
+
+    #[test]
+    fn test_regular_file() {
+        let temp_dir = TempDir::new();
+        let file_path = temp_dir.path().join("test_file.txt");
+        fs::write(&file_path, "test content").expect("Failed to create file");
+
+        let file = create_file(file_path.clone(), None);
+        assert!(!file.is_directory(), "Should not be recognized as directory");
+        assert!(!file.points_to_directory(), "Regular file should not point to directory");
+    }
+
+    #[test]
+    fn test_symlink_to_directory() {
+        let temp_dir = TempDir::new();
+        let target_dir = temp_dir.path().join("target_dir");
+        let symlink_path = temp_dir.path().join("link_to_dir");
+
+        fs::create_dir(&target_dir).expect("Failed to create target directory");
+        symlink(&target_dir, &symlink_path).expect("Failed to create symlink");
+
+        let file = create_file(symlink_path.clone(), None);
+        assert!(file.is_link(), "Should be recognized as symlink");
+        assert!(!file.is_directory(), "Symlink itself is not a directory");
+        assert!(file.points_to_directory(), "Symlink to directory should point to directory");
+    }
+
+    #[test]
+    fn test_symlink_to_file() {
+        let temp_dir = TempDir::new();
+        let target_file = temp_dir.path().join("target_file.txt");
+        let symlink_path = temp_dir.path().join("link_to_file");
+
+        fs::write(&target_file, "test content").expect("Failed to create target file");
+        symlink(&target_file, &symlink_path).expect("Failed to create symlink");
+
+        let file = create_file(symlink_path.clone(), None);
+        assert!(file.is_link(), "Should be recognized as symlink");
+        assert!(!file.points_to_directory(), "Symlink to file should not point to directory");
+    }
+
+    #[test]
+    fn test_broken_symlink() {
+        let temp_dir = TempDir::new();
+        let nonexistent_path = temp_dir.path().join("nonexistent");
+        let symlink_path = temp_dir.path().join("broken_link");
+
+        symlink(&nonexistent_path, &symlink_path).expect("Failed to create broken symlink");
+
+        let file = create_file(symlink_path.clone(), None);
+        assert!(file.is_link(), "Should be recognized as symlink");
+
+        let target = file.link_target();
+        assert!(target.is_broken(), "Should be a broken symlink");
+        assert!(!file.points_to_directory(), "Broken symlink should not point to directory");
+    }
+}
